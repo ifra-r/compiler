@@ -1,0 +1,29 @@
+// 03_main.citu
+// Main half of program 3. Uses a global (bahar) and functions that live in 03_lib.citu.
+// Build: icc 03_main.citu 03_lib.citu -o prog
+
+bahar int32 calls;
+
+kaam int32 factorial(int32 n);
+kaam int32 gcd(int32 a, int32 b);
+kaam int32 countPrimes(int32 upto);
+kaam int32 isEven(int32 n);
+kaam int32 sign(int32 x);
+
+kaam int32 main() {
+    likho(factorial(5));         // 120
+    likho(gcd(48, 18));          // 6
+    likho(countPrimes(30));      // 10
+    likho(sign(-7));             // -1
+    likho(sign(0));              // 0
+    likho(isEven(10));           // 1
+    likho(calls);                // 11
+
+    // Short circuit test: isEven(4) is true, so ya never evaluates isEven(5).
+    // If it did, calls would be 11 instead of 5.
+    calls meindalo 0;
+    agar (isEven(4) = 1 ya isEven(5) = 1) {
+        likho(calls);            // 5
+    }
+    wapis 0;
+}

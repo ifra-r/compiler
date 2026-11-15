@@ -1,0 +1,79 @@
+// 03_functions.citu
+// Feature tour 3: parameters, return values, recursion, a prototype
+// (forward declaration) for mutual recursion, nested loops, break inside
+// a nested block, and a global counter (globals start at zero).
+
+int32 calls;
+
+// Prototype: isEven needs isOdd before isOdd has been defined.
+kaam int32 isOdd(int32 n);
+
+kaam int32 isEven(int32 n) {
+    calls meindalo calls + 1;
+    agar (n = 0) {
+        wapis 1;
+    }
+    wapis isOdd(n - 1);
+}
+
+kaam int32 isOdd(int32 n) {
+    calls meindalo calls + 1;
+    agar (n = 0) {
+        wapis 0;
+    }
+    wapis isEven(n - 1);
+}
+
+kaam int32 factorial(int32 n) {
+    agar (n < 2) {
+        wapis 1;
+    }
+    wapis n * factorial(n - 1);
+}
+
+kaam int32 gcd(int32 a, int32 b) {
+    int32 t;
+
+    jabtak (b > 0) {
+        t meindalo a % b;
+        a meindalo b;
+        b meindalo t;
+    }
+    wapis a;
+}
+
+// Counts primes up to and including upto. Trial division, no sieve, no shame.
+kaam int32 countPrimes(int32 upto) {
+    int32 n;
+    int32 d;
+    int32 found;
+    int32 isPrime;
+
+    found meindalo 0;
+    n meindalo 2;
+    jabtak (n <= upto) {
+        isPrime meindalo 1;
+        d meindalo 2;
+        jabtak (d * d <= n) {
+            agar (n % d = 0) {
+                isPrime meindalo 0;
+                nikal;
+            }
+            d meindalo d + 1;
+        }
+        agar (isPrime = 1) {
+            found meindalo found + 1;
+        }
+        n meindalo n + 1;
+    }
+    wapis found;
+}
+
+kaam int32 main() {
+    likho(factorial(5));         // 120
+    likho(gcd(48, 18));          // 6
+    likho(countPrimes(30));      // 10
+    likho(isEven(10));           // 1
+    likho(calls);                // 11
+    wapis 0;
+}
