@@ -1,0 +1,85 @@
+// 02_structs.citu
+// Feature tour 2: structs, nested structs, arrays inside structs,
+// arrays of structs, and functions that work on global data.
+// Structs are not passed or returned by value, only their fields are.
+
+dhancha Point {
+    int32 x;
+    int32 y;
+}
+
+dhancha Rect {
+    dhancha Point lo;
+    dhancha Point hi;
+}
+
+dhancha Student {
+    int32 id;
+    int32 marks[3];
+}
+
+dhancha Student roster[4];
+
+kaam int32 area(int32 w, int32 h) {
+    wapis w * h;
+}
+
+// Fills one student with marks that grow by 5 per subject.
+kaam khali fill(int32 idx, int32 base) {
+    int32 j;
+
+    roster[idx].id meindalo 100 + idx;
+    j meindalo 0;
+    jabtak (j < 3) {
+        roster[idx].marks[j] meindalo base + j * 5;
+        j meindalo j + 1;
+    }
+}
+
+kaam int32 total(int32 idx) {
+    int32 j;
+    int32 sum;
+
+    sum meindalo 0;
+    j meindalo 0;
+    jabtak (j < 3) {
+        sum meindalo sum + roster[idx].marks[j];
+        j meindalo j + 1;
+    }
+    wapis sum;
+}
+
+kaam int32 main() {
+    dhancha Rect r;
+    int32 i;
+    int32 t;
+    int32 best;
+    int32 bestId;
+
+    r.lo.x meindalo 2;
+    r.lo.y meindalo 3;
+    r.hi.x meindalo 10;
+    r.hi.y meindalo 8;
+    likho(area(r.hi.x - r.lo.x, r.hi.y - r.lo.y));   // 40
+
+    i meindalo 0;
+    jabtak (i < 4) {
+        fill(i, 50 + i * 10);
+        i meindalo i + 1;
+    }
+
+    best meindalo -1;
+    bestId meindalo 0;
+    i meindalo 0;
+    jabtak (i < 4) {
+        t meindalo total(i);
+        agar (t > best) {
+            best meindalo t;
+            bestId meindalo roster[i].id;
+        }
+        i meindalo i + 1;
+    }
+    likho(best);                 // 255
+    likho(bestId);               // 103
+    wapis 0;
+}

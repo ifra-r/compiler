@@ -1,0 +1,101 @@
+// 01_basics.citu
+// Feature tour 1: every primitive type, globals, arrays, arithmetic,
+// jabtak (while), agar/warna (if/else, including else if), nikal (break)
+// and the logical operators aur, ya, nahi.
+// Expected output is noted next to each likho so we can verify the compiler later.
+
+int32 limit;
+uint16 odds;
+
+kaam int32 main() {
+    // Declarations first, code after. The compiler is as strict as a hostel warden.
+    int32 i;
+    int32 sum;
+    int32 evens;
+    int32 multiples;
+    int32 middle;
+    int32 high;
+    int32 squares[10];
+    int16 small;
+    uint32 big;
+    float ratio;
+    char grade;
+
+    limit meindalo 10;
+    odds meindalo 0;
+    evens meindalo 0;
+    multiples meindalo 0;
+    middle meindalo 0;
+    high meindalo 0;
+    sum meindalo 0;
+
+    /* fill the squares table and add everything up */
+    i meindalo 0;
+    jabtak (i < limit) {
+        squares[i] meindalo i * i;
+        sum meindalo sum + squares[i];
+        i meindalo i + 1;
+    }
+    likho(sum);                  // 285
+
+    /* split 0..9 into evens and odds */
+    i meindalo 0;
+    jabtak (i < limit) {
+        agar (i % 2 = 0) {
+            evens meindalo evens + 1;
+        } warna {
+            odds meindalo odds + 1;
+        }
+        i meindalo i + 1;
+    }
+    likho(evens);                // 5
+    likho(odds);                 // 5
+
+    /* ya = or, aur = and, nahi = not (nahi binds tightest, then aur, then ya) */
+    i meindalo 0;
+    jabtak (i < limit) {
+        agar (i % 2 = 0 ya i % 3 = 0) {
+            multiples meindalo multiples + 1;
+        }
+        agar (i > 2 aur i < 7) {
+            middle meindalo middle + 1;
+        }
+        agar (nahi i < 5) {
+            high meindalo high + 1;
+        }
+        i meindalo i + 1;
+    }
+    likho(multiples);            // 7
+    likho(middle);               // 4
+    likho(high);                 // 5
+
+    /* first square above 50, then bail out of the loop */
+    i meindalo 0;
+    jabtak (i < limit) {
+        agar (squares[i] > 50) {
+            nikal;
+        }
+        i meindalo i + 1;
+    }
+    likho(i);                    // 8
+
+    /* the remaining types */
+    small meindalo -5 + 2;
+    likho(small * 2);            // -6
+    big meindalo 4000000000;
+    likho(big);                  // 4000000000
+    ratio meindalo 3.5;
+    ratio meindalo ratio * 2.0 + 0.25;
+    likho(ratio);                // 7.25
+
+    /* else if chain: every part still needs its braces */
+    agar (sum > 300) {
+        grade meindalo 'A';
+    } warna agar (sum > 200) {
+        grade meindalo 'B';
+    } warna {
+        grade meindalo 'C';
+    }
+    likho(grade);                // B
+    wapis 0;
+}
