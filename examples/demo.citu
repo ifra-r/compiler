@@ -1,0 +1,38 @@
+// demo.citu : exercises structs, functions, arrays, while, if / else if / else
+struct Point {
+    int32 x;
+    int32 y;
+};
+
+int32 total;
+
+int32 square(int32 n) {
+    int32 r;
+    r = n * n;
+    return r;
+}
+
+int32 main() {
+    int32 i;
+    int32 arr[5];
+    struct Point p;
+    char c;
+
+    i = 0;
+    p.x = 3;
+    c = 'a';
+    while (i < 5) {
+        arr[i] = square(i) + p.x;
+        if (arr[i] > 10 && i != 4) {
+            total = total + arr[i];
+        } else if (arr[i] == 7) {
+            break;
+        } else {
+            likho -arr[i];
+        }
+        i = i + 1;
+    }
+    /* block comment, because we can */
+    likho total;
+    return 0;
+}
