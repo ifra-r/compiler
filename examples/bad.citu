@@ -1,0 +1,4 @@
+int32 main() { 
+    while (1) 
+        break; 
+}
