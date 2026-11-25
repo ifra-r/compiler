@@ -1,4 +1,5 @@
 *.tokens.json
 *.ast.json
 __pycache__/
-*.pyc
+*.pyc.venv/
+*.sema.json
