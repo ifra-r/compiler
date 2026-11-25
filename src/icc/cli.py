@@ -8,8 +8,10 @@ from .errors import CompileErrors
 from .lexer.lexer import tokenize_file
 from .lexer.token_io import read_tokens, write_tokens
 from .parser.ast import format_tree
-from .parser.ast_io import write_ast
+from .parser.ast_io import read_ast, write_ast
 from .parser.parser import parse_tokens
+from .semantic.analyzer import analyze
+from .semantic.sema_io import write_sema
 
 
 def _swap_suffix(path, old, new):
@@ -46,6 +48,25 @@ def cmd_parse(args):
     return 0
 
 
+def cmd_sema(args):
+    out = args.output or _swap_suffix(args.input, ".ast.json", ".sema.json")
+    program, source = read_ast(args.input)
+    try:
+        result = analyze(program)
+    except CompileErrors as e:
+        for d in e.diagnostics:
+            print(d.format(source), file=sys.stderr)
+        return 1
+    for d in result.warnings:
+        print(d.format(source), file=sys.stderr)
+    write_sema(out, result.program, result.tables, source, args.input)
+    print(f"icc sema: {len(result.tables['symbols'])} symbols, "
+          f"{len(result.warnings)} warning(s) -> {out}")
+    if args.tree:
+        print(format_tree(result.program))
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="icc", description="ITU compiler collection (front end)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -58,5 +79,10 @@ def main(argv=None):
     par.add_argument("-o", "--output")
     par.add_argument("--tree", action="store_true", help="also print a readable tree")
     par.set_defaults(func=cmd_parse)
+    sem = sub.add_parser("sema", help="ast file -> annotated ast and symbol table file")
+    sem.add_argument("input")
+    sem.add_argument("-o", "--output")
+    sem.add_argument("--tree", action="store_true", help="also print a readable tree")
+    sem.set_defaults(func=cmd_sema)
     args = p.parse_args(argv)
     return args.func(args)
