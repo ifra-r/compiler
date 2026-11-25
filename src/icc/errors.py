@@ -7,9 +7,10 @@ class Diagnostic:
     message: str
     line: int
     col: int
+    severity: str = "error"      # "error" or "warning"
 
     def format(self, filename: str) -> str:
-        return f"{filename}:{self.line}:{self.col}: error: {self.message}"
+        return f"{filename}:{self.line}:{self.col}: {self.severity}: {self.message}"
 
 
 class CompileErrors(Exception):
