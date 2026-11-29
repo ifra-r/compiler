@@ -4,6 +4,8 @@ import argparse
 import os
 import sys
 
+from .codegen.asm import write_asm
+from .codegen.gen1 import generate
 from .errors import CompileErrors
 from .lexer.lexer import tokenize_file
 from .lexer.token_io import read_tokens, write_tokens
@@ -11,7 +13,7 @@ from .parser.ast import format_tree
 from .parser.ast_io import read_ast, write_ast
 from .parser.parser import parse_tokens
 from .semantic.analyzer import analyze
-from .semantic.sema_io import write_sema
+from .semantic.sema_io import read_sema, write_sema
 
 
 def _swap_suffix(path, old, new):
@@ -67,6 +69,21 @@ def cmd_sema(args):
     return 0
 
 
+def cmd_gen1(args):
+    out = args.output or _swap_suffix(args.input, ".sema.json", ".gen1.s")
+    program, tables, source = read_sema(args.input)
+    try:
+        lines = generate(program, tables, source)
+    except CompileErrors as e:
+        for d in e.diagnostics:
+            print(d.format(source), file=sys.stderr)
+        return 1
+    write_asm(out, lines)
+    count = sum(1 for l in lines if l.kind == "instr")
+    print(f"icc gen1: {count} instructions -> {out}")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="icc", description="ITU compiler collection (front end)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -84,5 +101,9 @@ def main(argv=None):
     sem.add_argument("-o", "--output")
     sem.add_argument("--tree", action="store_true", help="also print a readable tree")
     sem.set_defaults(func=cmd_sema)
+    g1 = sub.add_parser("gen1", help="sema file -> x86-64 assembly (direct translation)")
+    g1.add_argument("input")
+    g1.add_argument("-o", "--output")
+    g1.set_defaults(func=cmd_gen1)
     args = p.parse_args(argv)
     return args.func(args)
