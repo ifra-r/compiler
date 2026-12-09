@@ -4,7 +4,8 @@ import argparse
 import os
 import sys
 
-from .codegen.asm import write_asm
+from .codegen.asm import read_asm, write_asm
+from .codegen.gen2 import count_instructions, revise
 from .codegen.gen1 import generate
 from .errors import CompileErrors
 from .lexer.lexer import tokenize_file
@@ -84,6 +85,21 @@ def cmd_gen1(args):
     return 0
 
 
+def cmd_gen2(args):
+    out = args.output or _swap_suffix(args.input, ".gen1.s", ".gen2.s")
+    lines = read_asm(args.input)
+    before = count_instructions(lines)
+    revised, stats = revise(lines)
+    write_asm(out, revised)
+    after = count_instructions(revised)
+    saved = 100 * (before - after) // before if before else 0
+    print(f"icc gen2: {before} -> {after} instructions ({saved}% fewer) -> {out}")
+    if args.stats:
+        for name, n in sorted(stats.items(), key=lambda kv: -kv[1]):
+            print(f"  {name}: {n}")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="icc", description="ITU compiler collection (front end)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -105,5 +121,10 @@ def main(argv=None):
     g1.add_argument("input")
     g1.add_argument("-o", "--output")
     g1.set_defaults(func=cmd_gen1)
+    g2 = sub.add_parser("gen2", help="gen1 assembly -> revised assembly (peephole)")
+    g2.add_argument("input")
+    g2.add_argument("-o", "--output")
+    g2.add_argument("--stats", action="store_true", help="show how often each rule fired")
+    g2.set_defaults(func=cmd_gen2)
     args = p.parse_args(argv)
     return args.func(args)
