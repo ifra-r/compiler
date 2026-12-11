@@ -6,6 +6,9 @@ import sys
 
 from .codegen.asm import read_asm, write_asm
 from .codegen.gen2 import count_instructions, revise
+from .optimizer import cpu as cpu_profiles
+from .optimizer.opt1 import optimize as optimize1
+from .optimizer.opt2 import optimize as optimize2
 from .codegen.gen1 import generate
 from .errors import CompileErrors
 from .lexer.lexer import tokenize_file
@@ -100,6 +103,34 @@ def cmd_gen2(args):
     return 0
 
 
+def _report(name, before, after, out, stats, show):
+    saved = 100 * (before - after) // before if before else 0
+    print(f"icc {name}: {before} -> {after} instructions ({saved}% fewer) -> {out}")
+    if show:
+        for rule, n in sorted(stats.items(), key=lambda kv: -kv[1]):
+            print(f"  {rule}: {n}")
+
+
+def cmd_opt1(args):
+    out = args.output or _swap_suffix(args.input, ".gen2.s", ".opt1.s")
+    lines = read_asm(args.input)
+    new, stats = optimize1(lines)
+    write_asm(out, new)
+    _report("opt1", count_instructions(lines), count_instructions(new), out, stats, args.stats)
+    return 0
+
+
+def cmd_opt2(args):
+    out = args.output or _swap_suffix(args.input, ".opt1.s", ".opt2.s")
+    profile = cpu_profiles.GENERIC if args.cpu == "generic" else cpu_profiles.detect()
+    lines = read_asm(args.input)
+    new, stats = optimize2(lines, profile)
+    write_asm(out, new)
+    print(f"icc opt2: tuned for {profile.name}")
+    _report("opt2", count_instructions(lines), count_instructions(new), out, stats, args.stats)
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="icc", description="ITU compiler collection (front end)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -126,5 +157,17 @@ def main(argv=None):
     g2.add_argument("-o", "--output")
     g2.add_argument("--stats", action="store_true", help="show how often each rule fired")
     g2.set_defaults(func=cmd_gen2)
+    o1 = sub.add_parser("opt1", help="gen2 assembly -> optimized assembly (machine independent)")
+    o1.add_argument("input")
+    o1.add_argument("-o", "--output")
+    o1.add_argument("--stats", action="store_true", help="show how often each optimization fired")
+    o1.set_defaults(func=cmd_opt1)
+    o2 = sub.add_parser("opt2", help="opt1 assembly -> assembly tuned for this CPU")
+    o2.add_argument("input")
+    o2.add_argument("-o", "--output")
+    o2.add_argument("--cpu", choices=("native", "generic"), default="native",
+                    help="tune for the CPU icc runs on (default) or for a generic x86-64")
+    o2.add_argument("--stats", action="store_true", help="show how often each optimization fired")
+    o2.set_defaults(func=cmd_opt2)
     args = p.parse_args(argv)
     return args.func(args)
