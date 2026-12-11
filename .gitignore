@@ -5,3 +5,5 @@ __pycache__/
 *.sema.json
 *.gen1.s
 *.gen2.s
+*.opt1.s
+*.opt2.s
