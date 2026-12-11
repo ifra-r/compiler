@@ -11,6 +11,10 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 
 from icc.codegen.asm import AsmLine, format_line, parse_line, read_asm, write_asm
 from icc.codegen.gen1 import generate
+from icc.codegen.gen2 import revise
+from icc.optimizer.cpu import GENERIC, CpuProfile
+from icc.optimizer.opt1 import optimize as optimize1
+from icc.optimizer.opt2 import optimize as optimize2
 from icc.codegen.layout import Layout
 from icc.lexer.lexer import tokenize_string
 from icc.parser.parser import parse_tokens
@@ -29,9 +33,20 @@ def compile_source(text):
     return generate(result.program, result.tables, "test.citu")
 
 
-def run_program(text):
+def through(lines, level, profile=GENERIC):
+    """Run assembly through the later phases: 1 = gen2, 2 = + optimizer 1, 3 = + optimizer 2."""
+    if level >= 1:
+        lines, _ = revise(lines)
+    if level >= 2:
+        lines, _ = optimize1(lines)
+    if level >= 3:
+        lines, _ = optimize2(lines, profile)
+    return lines
+
+
+def run_program(text, level=0, profile=GENERIC):
     """Compile, assemble, link and run. Returns (stdout, exit status)."""
-    lines = compile_source(text)
+    lines = through(compile_source(text), level, profile)
     with tempfile.TemporaryDirectory() as d:
         s, o1, o2, exe = (os.path.join(d, n) for n in ("p.s", "p.o", "rt.o", "p"))
         write_asm(s, lines)
@@ -95,8 +110,11 @@ class StructureTests(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_TOOLCHAIN, "needs Linux x86-64 with as and ld")
 class RunTests(unittest.TestCase):
+    level = 0
+    profile = GENERIC
+
     def check(self, src, expected, status=0):
-        out, code = run_program(src)
+        out, code = run_program(src, self.level, self.profile)
         self.assertEqual(out, expected)
         self.assertEqual(code, status)
 
@@ -182,6 +200,43 @@ class RunTests(unittest.TestCase):
     def test_float_param_from_int_variable(self):
         src = "float half(float x) { return x / 2.0; }\n" + main_body("n = 7;\nlikho half(n);", "int32 n;")
         self.check(src, "3.500000\n")
+
+
+@unittest.skipUnless(HAVE_TOOLCHAIN, "needs Linux x86-64 with as and ld")
+class RunTestsAfterGen2(RunTests):
+    """Every program above must behave identically after code generation 2."""
+    level = 1
+
+
+@unittest.skipUnless(HAVE_TOOLCHAIN, "needs Linux x86-64 with as and ld")
+class RunTestsAfterOptimizer1(RunTests):
+    """... and after optimizer 1."""
+    level = 2
+
+
+INTEL_LIKE = CpuProfile("test cpu", vendor="GenuineIntel", break_cvt_dependency=True, align_loops=5)
+NO_TRICKS = CpuProfile("plain cpu", zero_idiom=False, fast_lea=False, align_loops=0, align_functions=0,
+                       callee_saved=(), scratch_gpr=(), scratch_xmm=())
+
+
+@unittest.skipUnless(HAVE_TOOLCHAIN, "needs Linux x86-64 with as and ld")
+class RunTestsAfterOptimizer2(RunTests):
+    """... and after optimizer 2 with a generic CPU."""
+    level = 3
+
+
+@unittest.skipUnless(HAVE_TOOLCHAIN, "needs Linux x86-64 with as and ld")
+class RunTestsAfterOptimizer2Intel(RunTests):
+    """... and with a profile that switches different tricks on."""
+    level = 3
+    profile = INTEL_LIKE
+
+
+@unittest.skipUnless(HAVE_TOOLCHAIN, "needs Linux x86-64 with as and ld")
+class RunTestsAfterOptimizer2NoTricks(RunTests):
+    """... and with every machine specific trick switched off."""
+    level = 3
+    profile = NO_TRICKS
 
 
 if __name__ == "__main__":
