@@ -36,7 +36,7 @@ def gen2_of(src):
 
 
 def main_body(code_, decls=""):
-    return "int32 main() {\n" + decls + "\n" + code_ + "\nreturn 0;\n}"
+    return "kaam int32 main() {\n" + decls + "\n" + code_ + "\nwapis 0;\n}"
 
 
 class RuleTests(unittest.TestCase):
@@ -162,18 +162,18 @@ class WholeProgramTests(unittest.TestCase):
         self.assertGreater(sum(stats.values()), 20)
 
     def test_no_push_pop_pair_left_around_simple_arithmetic(self):
-        lines = gen2_of(main_body("i = i + 1;\nj = i * 2 - 3;", "int32 i;\nint32 j;"))
+        lines = gen2_of(main_body("i meindalo i + 1;\nj meindalo i * 2 - 3;", "int32 i;\nint32 j;"))
         text = code(lines)
         self.assertNotIn("push rax", text)
         self.assertNotIn("setl al", text)
 
     def test_loop_condition_becomes_compare_and_jump(self):
-        text = code(gen2_of(main_body("while (i < 5) { i = i + 1; }", "int32 i;")))
+        text = code(gen2_of(main_body("jabtak (i < 5) { i meindalo i + 1; }", "int32 i;")))
         self.assertIn("cmp eax, 5", text)
         self.assertIn("jge .Lmain_endwhile2", text)
 
     def test_big_frame_keeps_rep_stosq(self):
-        text = code(gen2_of(main_body("a[0] = 1;", "int32 a[100];")))
+        text = code(gen2_of(main_body("a[0] meindalo 1;", "int32 a[100];")))
         self.assertIn("rep stosq", text)
 
 

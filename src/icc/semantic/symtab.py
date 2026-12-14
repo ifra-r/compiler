@@ -13,7 +13,7 @@ from .types import CType
 class Symbol:
     id: int
     name: str
-    kind: str                     # "var", "param" or "func"
+    kind: str                     # "var", "extern", "param" or "func"
     ctype: CType                  # for a func: the return type
     scope: int
     line: int

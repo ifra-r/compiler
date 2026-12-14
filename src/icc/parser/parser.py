@@ -3,27 +3,51 @@
 Grammar (EBNF). Left recursion is replaced by loops, so every choice is made
 by looking at one token (two or three for the struct definition check).
 
-  Program   -> { StructDef | FuncOrGlobal }
-  StructDef -> 'struct' id '{' Decl { Decl } '}' ';'
+  Program   -> { StructDef | Extern | Global | Func }
+  StructDef -> 'dhancha' id '{' Decl { Decl } '}' [ ';' ]
+  Extern    -> 'bahar' Type id [ '[' num ']' ] ';'      a global from another file
   Global    -> Type id [ '[' num ']' ] ';'
-  Func      -> RetType id '(' [ Param { ',' Param } ] ')' ( ';' | Block )
-  Block     -> '{' { Decl } { Stmt } '}'          declarations first, always
+  Func      -> 'kaam' RetType id '(' [ Param { ',' Param } ] ')' ( ';' | Block )
+  Block     -> '{' { Decl } { Stmt } '}'               declarations first, always
   Decl      -> Type id [ '[' num ']' ] ';'
-  Stmt      -> If | While | 'break' ';' | 'return' [Expr] ';'
+  Type      -> int16 | int32 | uint16 | uint32 | float | char | 'dhancha' id
+  RetType   -> Type | 'khali'
+  Stmt      -> If | While | 'nikal' ';' | 'wapis' [Expr] ';'
              | 'likho' Expr ';' | Block | Assign | Call ';'
-  If        -> 'if' '(' Expr ')' Block [ 'else' ( If | Block ) ]
-  While     -> 'while' '(' Expr ')' Block
-  Assign    -> LValue '=' Expr ';'
-  Expr      -> or > and > equality > relational > additive > multiplicative
-               > unary ( '-' '!' ) > postfix ( [e] .f ) > primary
+  If        -> 'agar' '(' Expr ')' Block [ 'warna' ( If | Block ) ]
+  While     -> 'jabtak' '(' Expr ')' Block
+  Assign    -> LValue 'meindalo' Expr ';'
+  Expr      -> AndExpr { 'ya' AndExpr }
+  AndExpr   -> NotExpr { 'aur' NotExpr }
+  NotExpr   -> 'nahi' NotExpr | Arith
+  Arith     -> equality ( '=' '!=' ) > relational > additive > multiplicative
+               > unary '-' > postfix ( [e] .f ) > primary
+
+Precedence, lowest first: ya, aur, nahi, then the comparisons, + -, * / %,
+unary minus. nahi sits below the comparisons, so `nahi i < 5` is `nahi (i < 5)`.
+aur, ya and nahi may appear in any expression, not only in agar and jabtak.
+
+In citu '=' means "is equal to"; assignment is the word 'meindalo'.
+
+The tree uses fixed internal operator names, the same ones C uses ('==' for
+equal, '&&' 'ya' -> '||', '!' for nahi). That way the semantic phase and the
+code generators never see the surface words, so changing a keyword only ever
+touches the lexer's keyword list and this file.
 """
 from ..errors import CompileErrors, Diagnostic
 from ..lexer.tokens import (CHAR_LITERAL, EOF, FLOAT_LITERAL, IDENTIFIER,
                             INT_LITERAL, KEYWORD, OP, TYPE_KEYWORDS)
 from .ast import Node
 
-_LEVELS = (("||",), ("&&",), ("==", "!="), ("<", ">", "<=", ">="),
-           ("+", "-"), ("*", "/", "%"))
+_LEVELS = (("=", "!="), ("<", ">", "<=", ">="), ("+", "-"), ("*", "/", "%"))
+
+# surface operator -> internal operator name stored in the tree
+_INTERNAL = {"=": "==", "aur": "&&", "ya": "||", "nahi": "!"}
+
+# C habits that are not citu, with the citu spelling to suggest
+_NOT_CITU = {"==": "use '=' to compare, citu has no '=='",
+             "&&": "use 'aur' for and", "||": "use 'ya' for or",
+             "!": "use 'nahi' for not"}
 
 
 class ParseError(Exception):
@@ -94,9 +118,9 @@ class Parser:
     def _check_forbidden(self):
         t = self._peek()
         if t.kind == KEYWORD and t.lexeme == "class":
-            raise self._err("classes are not supported in citu, use struct")
+            raise self._err("classes are not supported in citu, use dhancha")
         if t.kind == KEYWORD and t.lexeme == "do":
-            raise self._err("do while is not supported in citu, use while")
+            raise self._err("do while is not supported in citu, use jabtak")
 
     # ---- top level -----------------------------------------------------
     def parse_program(self):
@@ -118,15 +142,24 @@ class Parser:
 
     def _top_item(self):
         self._check_forbidden()
-        if self._is_kw("struct") and self._is(IDENTIFIER, k=1) and self._is_op("{", 2):
+        if self._is_kw("dhancha") and self._is(IDENTIFIER, k=1) and self._is_op("{", 2):
             return self._struct_def()
         first = self._peek()
-        ctype = self._type(allow_void=True)
+        if self._is_kw("kaam"):
+            self._advance()
+            ctype = self._type(allow_void=True)
+            name = self._expect_ident("a function name")
+            return self._function(first, ctype, name)
+        if self._is_kw("bahar"):
+            self._advance()
+            decl = self._decl()
+            decl.attrs["extern"] = True
+            return decl
+        ctype = self._type()
         name = self._expect_ident("a name after the type")
         if self._is_op("("):
-            return self._function(first, ctype, name)
-        if ctype == "void":
-            raise self._err("a variable cannot have type void", first)
+            raise self._err("a function must start with 'kaam', for example: "
+                            f"kaam {ctype} {name.lexeme}(...)", first)
         return self._decl_tail(first, ctype, name)
 
     def _struct_def(self):
@@ -136,12 +169,12 @@ class Parser:
         fields = []
         while not self._is_op("}"):
             if self._peek().kind == EOF:
-                raise self._err("unterminated struct definition")
+                raise self._err("unterminated dhancha definition")
             fields.append(self._decl())
         self._advance()
         if not fields:
-            raise self._err(f"struct {name.lexeme} has no fields", start)
-        self._expect_op(";", "after a struct definition")
+            raise self._err(f"dhancha {name.lexeme} has no fields", start)
+        self._accept_op(";")          # optional, so C habits do not hurt
         return Node("StructDef", start.line, start.col, name=name.lexeme, fields=fields)
 
     def _function(self, first, ret_type, name):
@@ -169,17 +202,17 @@ class Parser:
         if t.kind == KEYWORD and t.lexeme in TYPE_KEYWORDS:
             self._advance()
             return t.lexeme
-        if t.kind == KEYWORD and t.lexeme == "void" and allow_void:
+        if t.kind == KEYWORD and t.lexeme == "khali" and allow_void:
             self._advance()
-            return "void"
-        if t.kind == KEYWORD and t.lexeme == "struct":
+            return "void"             # internal name of khali
+        if t.kind == KEYWORD and t.lexeme == "dhancha":
             self._advance()
-            return "struct " + self._expect_ident("a struct name").lexeme
+            return "struct " + self._expect_ident("a dhancha name").lexeme
         raise self._err(f"expected a type, found {self._describe(t)}")
 
     def _starts_decl(self):
         t = self._peek()
-        return t.kind == KEYWORD and (t.lexeme in TYPE_KEYWORDS or t.lexeme == "struct")
+        return t.kind == KEYWORD and (t.lexeme in TYPE_KEYWORDS or t.lexeme == "dhancha")
 
     def _decl(self):
         first = self._peek()
@@ -229,20 +262,20 @@ class Parser:
         self._check_forbidden()
         t = self._peek()
         if t.kind == KEYWORD:
-            if t.lexeme == "if":
+            if t.lexeme == "agar":
                 return self._if()
-            if t.lexeme == "while":
+            if t.lexeme == "jabtak":
                 self._advance()
-                cond = self._paren_cond("while")
+                cond = self._paren_cond("jabtak")
                 return Node("While", t.line, t.col, cond=cond, body=self._block("the loop body"))
-            if t.lexeme == "break":
+            if t.lexeme == "nikal":
                 self._advance()
-                self._expect_op(";", "after 'break'")
+                self._expect_op(";", "after 'nikal'")
                 return Node("Break", t.line, t.col)
-            if t.lexeme == "return":
+            if t.lexeme == "wapis":
                 self._advance()
                 value = None if self._is_op(";") else self._expr()
-                self._expect_op(";", "after 'return'")
+                self._expect_op(";", "after 'wapis'")
                 return Node("Return", t.line, t.col, value=value)
             if t.lexeme == "likho":
                 self._advance()
@@ -262,45 +295,76 @@ class Parser:
 
     def _if(self):
         t = self._advance()
-        cond = self._paren_cond("if")
-        then = self._block("the 'if' body")
+        cond = self._paren_cond("agar")
+        then = self._block("the 'agar' body")
         orelse = None
-        if self._is_kw("else"):
+        if self._is_kw("warna"):
             self._advance()
-            orelse = self._if() if self._is_kw("if") else self._block("the 'else' body")
+            orelse = self._if() if self._is_kw("agar") else self._block("the 'warna' body")
         return Node("If", t.line, t.col, cond=cond, then=then, orelse=orelse)
 
     def _assign_or_call(self):
         t = self._peek()
         target = self._expr()
-        if self._accept_op("="):
+        if self._is_kw("meindalo"):
+            self._advance()
             if target.kind not in ("Name", "Index", "Member"):
-                raise self._err("left side of '=' must be a variable, element or field", t)
+                raise self._err("left side of 'meindalo' must be a variable, element or field", t)
             value = self._expr()
             self._expect_op(";", "at the end of an assignment")
             return Node("Assign", t.line, t.col, target=target, value=value)
         if target.kind != "Call":
-            raise self._err("expected '=' or a function call; this statement does nothing", t)
+            if target.kind == "BinOp" and target.op == "==":
+                raise self._err("'=' compares in citu, use 'meindalo' to assign", t)
+            raise self._err("expected 'meindalo' or a function call; this statement does nothing", t)
         self._expect_op(";", "after a call")
         return Node("ExprStmt", t.line, t.col, expr=target)
 
     # ---- expressions ---------------------------------------------------
+    # ya (lowest), then aur, then nahi, then the arithmetic levels in _LEVELS.
     def _expr(self):
+        left = self._and_expr()
+        while self._is_kw("ya"):
+            op = self._advance()
+            left = Node("BinOp", op.line, op.col, op=_INTERNAL["ya"], left=left,
+                        right=self._and_expr())
+        return left
+
+    def _and_expr(self):
+        left = self._not_expr()
+        while self._is_kw("aur"):
+            op = self._advance()
+            left = Node("BinOp", op.line, op.col, op=_INTERNAL["aur"], left=left,
+                        right=self._not_expr())
+        return left
+
+    def _not_expr(self):
+        t = self._peek()
+        if self._is_kw("nahi"):
+            self._advance()
+            return Node("UnOp", t.line, t.col, op=_INTERNAL["nahi"], operand=self._not_expr())
         return self._binary(0)
 
     def _binary(self, level):
         if level == len(_LEVELS):
             return self._unary()
         left = self._binary(level + 1)
-        while self._peek().kind == OP and self._peek().lexeme in _LEVELS[level]:
+        while True:
+            t = self._peek()
+            if t.kind == OP and t.lexeme in _NOT_CITU:
+                raise self._err(f"'{t.lexeme}' is not a citu operator, {_NOT_CITU[t.lexeme]}")
+            if not (t.kind == OP and t.lexeme in _LEVELS[level]):
+                return left
             op = self._advance()
             right = self._binary(level + 1)
-            left = Node("BinOp", op.line, op.col, op=op.lexeme, left=left, right=right)
-        return left
+            left = Node("BinOp", op.line, op.col, op=_INTERNAL.get(op.lexeme, op.lexeme),
+                        left=left, right=right)
 
     def _unary(self):
         t = self._peek()
-        if t.kind == OP and t.lexeme in ("-", "!"):
+        if t.kind == OP and t.lexeme == "!":
+            raise self._err(f"'!' is not a citu operator, {_NOT_CITU['!']}")
+        if t.kind == OP and t.lexeme == "-":
             self._advance()
             return Node("UnOp", t.line, t.col, op=t.lexeme, operand=self._unary())
         return self._postfix()

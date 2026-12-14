@@ -1,38 +1,38 @@
-// demo.citu : exercises structs, functions, arrays, while, if / else if / else
-struct Point {
+// demo.citu : exercises dhancha, kaam, arrays, jabtak, agar / warna agar / warna
+dhancha Point {
     int32 x;
     int32 y;
-};
+}
 
 int32 total;
 
-int32 square(int32 n) {
+kaam int32 square(int32 n) {
     int32 r;
-    r = n * n;
-    return r;
+    r meindalo n * n;
+    wapis r;
 }
 
-int32 main() {
+kaam int32 main() {
     int32 i;
     int32 arr[5];
-    struct Point p;
+    dhancha Point p;
     char c;
 
-    i = 0;
-    p.x = 3;
-    c = 'a';
-    while (i < 5) {
-        arr[i] = square(i) + p.x;
-        if (arr[i] > 10 && i != 4) {
-            total = total + arr[i];
-        } else if (arr[i] == 7) {
-            break;
-        } else {
-            likho -arr[i];
+    i meindalo 0;
+    p.x meindalo 3;
+    c meindalo 'a';
+    jabtak (i < 5) {
+        arr[i] meindalo square(i) + p.x;
+        agar (arr[i] > 10 aur i != 4) {
+            total meindalo total + arr[i];
+        } warna agar (arr[i] = 7) {
+            nikal;
+        } warna {
+            likho(-arr[i]);
         }
-        i = i + 1;
+        i meindalo i + 1;
     }
     /* block comment, because we can */
-    likho total;
-    return 0;
+    likho(total);
+    wapis 0;
 }

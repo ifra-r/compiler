@@ -125,15 +125,17 @@ def check_program(units, build, need_main):
                 target.setdefault(("function", s["name"]), []).append(u.path.name)
             elif s["kind"] == "var" and scope_kind[s["scope"]] == "global":
                 defined.setdefault(("global variable", s["name"]), []).append(u.path.name)
+            elif s["kind"] == "extern":
+                declared.setdefault(("global variable", s["name"]), []).append(u.path.name)
     errors = []
     for (kind, name), files in sorted(defined.items()):
         if len(files) > 1:
-            hint = " (citu has no extern, a global lives in exactly one file)" if kind != "function" else ""
+            hint = " (define it in one file, use 'bahar' in the others)" if kind != "function" else ""
             errors.append(f"{kind} '{name}' is defined in more than one file: {', '.join(files)}{hint}")
     if not raw:
         for (kind, name), files in sorted(declared.items()):
-            if ("function", name) not in defined:
-                errors.append(f"undefined function '{name}' (declared in {files[0]}, defined nowhere)")
+            if (kind, name) not in defined:
+                errors.append(f"undefined {kind} '{name}' (declared in {files[0]}, defined nowhere)")
         if need_main and ("function", "main") not in defined:
             errors.append("no function 'main' is defined, a program needs one")
     if errors:

@@ -18,23 +18,23 @@ INTEL_LIKE = CpuProfile("fuzz cpu", vendor="GenuineIntel", break_cvt_dependency=
 HELPERS = """\
 int32 gl;
 int32 gm;
-int32 mix(int32 x, int32 y) {
+kaam int32 mix(int32 x, int32 y) {
     int32 t;
-    t = x * 3 - y;
-    if (t > 100) { t = t - 100; }
-    return t + 1;
+    t meindalo x * 3 - y;
+    agar (t > 100) { t meindalo t - 100; }
+    wapis t + 1;
 }
-int32 acc(int32 n) {
+kaam int32 acc(int32 n) {
     int32 i;
     int32 s;
-    i = 0;
-    s = 0;
-    while (i < n) { s = s + i * 2; i = i + 1; }
-    return s;
+    i meindalo 0;
+    s meindalo 0;
+    jabtak (i < n) { s meindalo s + i * 2; i meindalo i + 1; }
+    wapis s;
 }
-int32 rec(int32 n) {
-    if (n < 2) { return 1; }
-    return n + rec(n - 1);
+kaam int32 rec(int32 n) {
+    agar (n < 2) { wapis 1; }
+    wapis n + rec(n - 1);
 }
 """
 DECLS = ("int32 a;\nint32 b;\nint32 c;\nint32 d;\nint16 h;\nchar ch;\nuint32 u;\nfloat f;\n"
@@ -75,10 +75,10 @@ class Gen:
         if k < 0.65:
             return f"({l} / -{self.pick([2, 4, 5])})"
         if k < 0.8:
-            return f"({l} {self.pick(['<', '>', '<=', '>=', '==', '!='])} {self.expr(d + 1)})"
+            return f"({l} {self.pick(['<', '>', '<=', '>=', '=', '!='])} {self.expr(d + 1)})"
         if k < 0.9:
-            return f"({l} {self.pick(['&&', '||'])} {self.expr(d + 1)})"
-        return f"({self.pick(['-', '!'])}{l})"
+            return f"({l} {self.pick(['aur', 'ya'])} {self.expr(d + 1)})"
+        return f"({self.pick(['-', 'nahi '])}{l})"
 
     def uexpr(self):
         return f"(u {self.pick(['+', '-', '*', '/', '%'])} {self.pick([1, 3, 4, 8, 16, 100])})" \
@@ -99,42 +99,43 @@ class Gen:
     def stmt(self, depth=0):
         k = self.r.random()
         if k < 0.30:
-            return f"{self.pick(['a', 'b', 'c', 'd', 'gl', 'gm'])} = {self.expr()};"
+            return f"{self.pick(['a', 'b', 'c', 'd', 'gl', 'gm'])} meindalo {self.expr()};"
         if k < 0.38:
-            return f"{self.pick(['h', 'ch'])} = {self.expr()};"
+            return f"{self.pick(['h', 'ch'])} meindalo {self.expr()};"
         if k < 0.46:
-            return f"u = {self.uexpr()};"
+            return f"u meindalo {self.uexpr()};"
         if k < 0.53:
-            return f"f = {self.fexpr()};"
+            return f"f meindalo {self.fexpr()};"
         if k < 0.60:
-            return f"arr[{self.r.randrange(4)}] = {self.expr()};"
+            return f"arr[{self.r.randrange(4)}] meindalo {self.expr()};"
         if k < 0.80:
             return f"likho {self.pick(['a', 'b', 'c', 'd', 'h', 'ch', 'u', 'f', 'gl', 'gm', 'arr[1]'])};"
         if k < 0.84:
             return f"likho {self.expr()};"
         if k < 0.88:
-            return f"a = acc({self.r.randrange(0, 7)});"
+            return f"a meindalo acc({self.r.randrange(0, 7)});"
         if k < 0.94 and depth < 2:
             then = self.block(depth + 1, 3)
             if self.r.random() < 0.5:
-                return f"if ({self.expr()}) {{\n{then}\n}} else {{\n{self.block(depth + 1, 3)}\n}}"
-            return f"if ({self.expr()}) {{\n{then}\n}}"
+                return f"agar ({self.expr()}) {{\n{then}\n}} warna {{\n{self.block(depth + 1, 3)}\n}}"
+            return f"agar ({self.expr()}) {{\n{then}\n}}"
         if depth < 2:
             ctr = f"i{depth}"
             self.depth = depth + 1
             body = self.block(depth + 1, 4)
             self.depth = depth
-            return (f"{ctr} = 0;\nwhile ({ctr} < {self.r.randrange(1, 5)}) {{\n{body}\n{ctr} = {ctr} + 1;\n}}")
+            return (f"{ctr} meindalo 0;\njabtak ({ctr} < {self.r.randrange(1, 5)}) {{\n{body}\n{ctr} meindalo {ctr} + 1;\n}}")
         return f"likho {self.expr(2)};"
 
     def block(self, depth, n):
         return "\n".join(self.stmt(depth) for _ in range(self.r.randrange(1, n + 1)))
 
     def program(self):
-        init = "a = 3;\nb = -7;\nc = 100;\nd = 0;\nh = 5;\nch = 'k';\nu = 40;\nf = 1.5;\n"
+        init = ("a meindalo 3;\nb meindalo -7;\nc meindalo 100;\nd meindalo 0;\nh meindalo 5;\n"
+                "ch meindalo 'k';\nu meindalo 40;\nf meindalo 1.5;\n")
         body = self.block(0, 12)
         tail = "likho a;\nlikho b;\nlikho c;\nlikho d;\nlikho h;\nlikho u;\nlikho f;\nlikho gl;\nlikho arr[0];\n"
-        return HELPERS + "int32 main() {\n" + DECLS + init + body + "\n" + tail + "return 0;\n}\n"
+        return HELPERS + "kaam int32 main() {\n" + DECLS + init + body + "\n" + tail + "wapis 0;\n}\n"
 
 
 @unittest.skipUnless(HAVE_TOOLCHAIN, "needs Linux x86-64 with as and ld")
