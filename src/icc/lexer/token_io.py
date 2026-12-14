@@ -4,7 +4,7 @@
   "format": "icc-tokens", "version": 1, "source": "demo.citu",
   "symbols": [ {"id":0,"name":"int16","kind":"KEYWORD"}, ... ],
   "tokens": [
-    {"kind":"KEYWORD","lexeme":"while","line":3,"col":5,"sym":14},
+    {"kind":"KEYWORD","lexeme":"jabtak","line":3,"col":5,"sym":12},
     ...
   ]
 }

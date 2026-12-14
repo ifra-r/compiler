@@ -19,8 +19,13 @@ TYPE_KEYWORDS = ("int16", "int32", "uint16", "uint32", "float", "char")
 FORBIDDEN_KEYWORDS = ("class", "do")
 
 # One place to rename keywords. The parser only ever compares against these.
+# citu keywords and what they mean:
+#   khali void, dhancha struct, kaam function, wapis return, agar if,
+#   warna else, jabtak while, nikal break, meindalo assign, likho print,
+#   aur and, ya or, nahi not, bahar extern (a global defined in another file)
 KEYWORDS = TYPE_KEYWORDS + (
-    "void", "struct", "if", "else", "while", "break", "return", "likho",
+    "khali", "dhancha", "kaam", "wapis", "agar", "warna", "jabtak", "nikal",
+    "meindalo", "likho", "aur", "ya", "nahi", "bahar",
 ) + FORBIDDEN_KEYWORDS
 
 
