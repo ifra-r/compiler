@@ -131,8 +131,15 @@ def cmd_opt2(args):
     return 0
 
 
+SUBCOMMANDS = ("lex", "parse", "sema", "gen1", "gen2", "opt1", "opt2")
+
+
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="icc", description="ITU compiler collection (front end)")
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not argv or argv[0] not in SUBCOMMANDS:           # gcc style: icc a.citu b.citu -o prog
+        from . import driver
+        return driver.main(argv)
+    p = argparse.ArgumentParser(prog="icc", description="ITU compiler collection, one phase at a time")
     sub = p.add_subparsers(dest="cmd", required=True)
     lex = sub.add_parser("lex", help="source.citu -> tokens file")
     lex.add_argument("input")
