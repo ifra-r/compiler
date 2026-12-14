@@ -44,6 +44,10 @@ def gv_label(name):
     return "gv_" + name
 
 
+# internal operator name -> citu spelling, so the comments read like the source
+_CITU_OP = {"==": "=", "&&": "aur", "||": "ya", "!": "nahi "}
+
+
 def show(n):
     """Source-like text of an expression, used for the comments in the output."""
     k = n.kind
@@ -56,11 +60,11 @@ def show(n):
     if k == "Cast":
         return f"({n.to}){show(n.operand)}"
     if k == "UnOp":
-        return f"{n.op}{show(n.operand)}"
+        return f"{_CITU_OP.get(n.op, n.op)}{show(n.operand)}"
     if k == "BinOp":
         def side(x):
             return f"({show(x)})" if x.kind == "BinOp" else show(x)
-        return f"{side(n.left)} {n.op} {side(n.right)}"
+        return f"{side(n.left)} {_CITU_OP.get(n.op, n.op)} {side(n.right)}"
     if k == "Index":
         return f"{show(n.base)}[{show(n.index)}]"
     if k == "Member":
@@ -87,9 +91,14 @@ class Gen1:
     # ---- driver --------------------------------------------------------
     def generate(self):
         a = self.asm
-        globals_ = [i for i in self.program.items if i.kind == "VarDecl"]
-        for g in globals_:
+        decls = [i for i in self.program.items if i.kind == "VarDecl"]
+        for g in decls:
             self._where[g.sym] = ("global", gv_label(g.name))
+        # bahar globals live in another file: the linker fills in their address
+        for g in decls:
+            if g.attrs.get("extern"):
+                self._extern(gv_label(g.name))
+        globals_ = [g for g in decls if not g.attrs.get("extern")]
         a.directive("text")
         for item in self.program.items:
             if item.kind == "FuncDef":
@@ -260,7 +269,7 @@ class Gen1:
 
     def _s_Assign(self, s):
         a = self.asm
-        a.comment(f"line {s.line}: {show(s.target)} = {show(s.value)}")
+        a.comment(f"line {s.line}: {show(s.target)} meindalo {show(s.value)}")
         t = self._ty(s.target)
         if t.is_struct:
             self._addr(s.value)
@@ -288,7 +297,7 @@ class Gen1:
     def _s_If(self, s):
         a = self.asm
         else_l, end_l = self._label("else"), self._label("endif")
-        a.comment(f"line {s.line}: if ({show(s.cond)})")
+        a.comment(f"line {s.line}: agar ({show(s.cond)})")
         self._jump_if_false(s.cond, else_l)
         self._block(s.then)
         if s.orelse is None:
@@ -305,7 +314,7 @@ class Gen1:
     def _s_While(self, s):
         a = self.asm
         top, end = self._label("while"), self._label("endwhile")
-        a.comment(f"line {s.line}: while ({show(s.cond)})")
+        a.comment(f"line {s.line}: jabtak ({show(s.cond)})")
         a.label(top)
         self._jump_if_false(s.cond, end)
         self._loops.append(end)
@@ -315,14 +324,14 @@ class Gen1:
         a.label(end)
 
     def _s_Break(self, s):
-        self.asm.comment(f"line {s.line}: break")
+        self.asm.comment(f"line {s.line}: nikal")
         self.asm.ins("jmp", self._loops[-1])
 
     def _s_Return(self, s):
         if s.value is None:
-            self.asm.comment(f"line {s.line}: return")
+            self.asm.comment(f"line {s.line}: wapis")
         else:
-            self.asm.comment(f"line {s.line}: return {show(s.value)}")
+            self.asm.comment(f"line {s.line}: wapis {show(s.value)}")
             self._expr(s.value)
         self.asm.ins("jmp", self._ret_label)
 

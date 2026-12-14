@@ -89,10 +89,10 @@ class Analyzer:
         t = CType(type_str)
         if t.is_struct:
             if t.tag == self._defining:
-                self._error(f"struct '{t.tag}' cannot contain itself", node)
+                self._error(f"dhancha '{t.tag}' cannot contain itself", node)
                 return ERROR
             if t.tag not in self.structs:
-                self._error(f"unknown struct '{t.tag}', define it before use", node)
+                self._error(f"unknown dhancha '{t.tag}', define it before use", node)
                 return ERROR
         if size is not None:
             if size <= 0:
@@ -108,7 +108,7 @@ class Analyzer:
             if item.kind == "StructDef":
                 self._struct_def(item)
             elif item.kind == "VarDecl":
-                self._var_decl(item, "var")
+                self._var_decl(item, "extern" if item.attrs.get("extern") else "var")
             else:
                 self._function(item)
         self.symtab.pop()
@@ -125,14 +125,14 @@ class Analyzer:
     def _struct_def(self, node):
         tag = node.name
         if tag in self.structs:
-            self._error(f"redefinition of struct '{tag}'", node)
+            self._error(f"redefinition of dhancha '{tag}'", node)
             return
         self._defining = tag
         fields = {}
         for f in node.fields:
             ft = self._resolve(f.ctype, f, f.size)
             if f.name in fields:
-                self._error(f"duplicate field '{f.name}' in struct '{tag}'", f)
+                self._error(f"duplicate field '{f.name}' in dhancha '{tag}'", f)
             fields[f.name] = ft
             self._typed(f, ft)
         self._defining = None
@@ -140,6 +140,9 @@ class Analyzer:
 
     def _var_decl(self, node, kind):
         t = self._resolve(node.ctype, node, node.size)
+        if kind == "extern" and t.is_struct:
+            self._error("bahar works for numbers and arrays only, not a dhancha", node)
+            t = ERROR
         sym = self._declare(node, node.name, kind, t)
         node.attrs["sym"] = sym.id if sym else None
         self._typed(node, t)
@@ -154,13 +157,13 @@ class Analyzer:
     def _function(self, node):
         ret = self._resolve(node.ret_type, node)
         if ret.is_struct:
-            self._error("functions cannot return a struct, citu functions return numbers or void", node)
+            self._error("functions cannot return a dhancha, citu functions return numbers or khali", node)
             ret = ERROR
         ptypes, seen = [], set()
         for p in node.params:
             pt = self._resolve(p.ctype, p)
             if pt.is_struct:
-                self._error("structs cannot be passed by value, parameters must be numbers", p)
+                self._error("a dhancha cannot be passed by value, parameters must be numbers", p)
                 pt = ERROR
             if p.name in seen:
                 self._error(f"duplicate parameter '{p.name}'", p)
@@ -183,7 +186,7 @@ class Analyzer:
         self.symtab.pop()
         self._func = None
         if not ret.is_void and not ret.is_error and not self._always_returns(node.body.stmts):
-            self._warn(f"control may reach the end of non-void function '{node.name}'", node)
+            self._warn(f"control may reach the end of non-khali function '{node.name}' without wapis", node)
 
     def _declare_function(self, node, ret, ptypes, defined):
         existing = self.symtab.lookup_local(node.name)
@@ -242,7 +245,7 @@ class Analyzer:
 
     def _s_Break(self, node):
         if self._loops == 0:
-            self._error("'break' outside of a loop", node)
+            self._error("'nikal' outside of a jabtak loop", node)
 
     def _s_Return(self, node):
         rt, name = self._func.ctype, self._func.name
@@ -252,7 +255,7 @@ class Analyzer:
             return
         value = self._expr(node.value)
         if rt.is_void:
-            self._error(f"void function '{name}' cannot return a value", node)
+            self._error(f"khali function '{name}' cannot return a value", node)
         else:
             value = self._coerce(value, rt, f"return from '{name}'")
         node.attrs["value"] = value
@@ -298,7 +301,7 @@ class Analyzer:
         if src.is_error or target.is_error or src == target:
             return node
         if src.is_void:
-            self._error(f"a call to a void function produces no value ({ctx})", node)
+            self._error(f"a call to a khali function produces no value ({ctx})", node)
             return node
         if src.is_numeric and target.is_numeric:
             c = const_int(node)
@@ -371,11 +374,11 @@ class Analyzer:
         if tb.is_error:
             return self._typed(node, ERROR)
         if not tb.is_struct:
-            self._error(f"cannot access field '{node.field}' of non-struct type '{tb}'", node)
+            self._error(f"cannot access field '{node.field}' of non-dhancha type '{tb}'", node)
             return self._typed(node, ERROR)
         ft = self.structs[tb.tag]["fields"].get(node.field)
         if ft is None:
-            self._error(f"struct '{tb.tag}' has no field '{node.field}'", node)
+            self._error(f"dhancha '{tb.tag}' has no field '{node.field}'", node)
             return self._typed(node, ERROR)
         if ft.is_array and not array_ok:
             self._error(f"array field '{node.field}' must be used with an index", node)
