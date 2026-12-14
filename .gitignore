@@ -7,3 +7,6 @@ __pycache__/
 *.gen2.s
 *.opt1.s
 *.opt2.s
+build/
+a.out
+*.o
