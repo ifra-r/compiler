@@ -20,7 +20,7 @@ def opt(body, profile=GENERIC):
 
 
 def main_body(code_, decls=""):
-    return "int32 main() {\n" + decls + "\n" + code_ + "\nreturn 0;\n}"
+    return "kaam int32 main() {\n" + decls + "\n" + code_ + "\nwapis 0;\n}"
 
 
 def pipeline(src, profile=GENERIC):
@@ -102,7 +102,7 @@ class SpillAndFuseTests(unittest.TestCase):
 
 
 class PromotionTests(unittest.TestCase):
-    LOOP = main_body("i = 0;\ns = 0;\nwhile (i < 10) { s = s + i; i = i + 1; }\nlikho s;", "int32 i;\nint32 s;")
+    LOOP = main_body("i meindalo 0;\ns meindalo 0;\njabtak (i < 10) { s meindalo s + i; i meindalo i + 1; }\nlikho s;", "int32 i;\nint32 s;")
 
     def test_loop_variables_move_into_callee_saved_registers(self):
         _, o2 = pipeline(self.LOOP)
@@ -115,7 +115,7 @@ class PromotionTests(unittest.TestCase):
             self.assertEqual(run_lines(o2), ("45\n", 0))
 
     def test_cold_variables_stay_in_memory(self):
-        _, o2 = pipeline(main_body("a = 1;\nb = a + 2;\nlikho b;", "int32 a;\nint32 b;"))
+        _, o2 = pipeline(main_body("a meindalo 1;\nb meindalo a + 2;\nlikho b;", "int32 a;\nint32 b;"))
         self.assertFalse(any("rbx" in t for t in code(o2)))
 
     def test_no_registers_available_means_no_promotion(self):
@@ -123,9 +123,9 @@ class PromotionTests(unittest.TestCase):
         self.assertFalse(any("ebx" in t for t in code(o2)))
 
     def test_parameters_are_promoted_and_registers_survive_calls(self):
-        src = ("int32 g(int32 n) {\n int32 i;\n int32 s;\n i = 0;\n s = 0;\n"
-               " while (i < n) { s = s + i * 2; i = i + 1; }\n"
-               " if (n > 0) { s = s + g(n - 1); }\n return s;\n}\n" + main_body("likho g(6);\nlikho g(0);"))
+        src = ("kaam int32 g(int32 n) {\n int32 i;\n int32 s;\n i meindalo 0;\n s meindalo 0;\n"
+               " jabtak (i < n) { s meindalo s + i * 2; i meindalo i + 1; }\n"
+               " agar (n > 0) { s meindalo s + g(n - 1); }\n wapis s;\n}\n" + main_body("likho g(6);\nlikho g(0);"))
         o1, o2 = pipeline(src)
         loads = [t for t in code(o2) if t.startswith("mov") and t.endswith("dword ptr [rbp + 16]")]
         self.assertTrue(loads and loads[0].split()[1].rstrip(",") in ("ebx", "r12d", "r13d", "r14d", "r15d"), loads)
@@ -134,9 +134,9 @@ class PromotionTests(unittest.TestCase):
             self.assertEqual(run_lines(o2)[0], "70\n0\n")
 
     def test_frame_with_arrays_and_structs_is_shifted_consistently(self):
-        src = ("struct P { int32 x; int32 y; };\n" + main_body(
-            "i = 0;\nwhile (i < 5) { arr[i] = i * i; p.x = p.x + arr[i]; i = i + 1; }\nlikho p.x;\nlikho arr[4];",
-            "int32 i;\nint32 arr[5];\nstruct P p;"))
+        src = ("dhancha P { int32 x; int32 y; };\n" + main_body(
+            "i meindalo 0;\njabtak (i < 5) { arr[i] meindalo i * i; p.x meindalo p.x + arr[i]; i meindalo i + 1; }\nlikho p.x;\nlikho arr[4];",
+            "int32 i;\nint32 arr[5];\ndhancha P p;"))
         o1, o2 = pipeline(src)
         if HAVE_TOOLCHAIN:
             self.assertEqual(run_lines(o2), ("30\n16\n", 0))
@@ -144,7 +144,7 @@ class PromotionTests(unittest.TestCase):
 
 class AlignmentTests(unittest.TestCase):
     def test_functions_and_loop_heads_are_aligned(self):
-        src = main_body("i = 0;\nwhile (i < 3) { i = i + 1; }\nlikho i;", "int32 i;")
+        src = main_body("i meindalo 0;\njabtak (i < 3) { i meindalo i + 1; }\nlikho i;", "int32 i;")
         _, o2 = pipeline(src)
         text = [format_line(l).strip() for l in o2]
         self.assertIn(".p2align 4", text)
@@ -186,23 +186,23 @@ class ArithmeticEquivalenceTests(unittest.TestCase):
         return run_lines(o2)
 
     def test_signed_division_and_multiplication_by_constants(self):
-        body = "".join(f"x = {v};\nlikho x / 4;\nlikho x / 8;\nlikho x * 8;\nlikho x * 3;\nlikho x * 5;\nlikho x * 9;\n"
+        body = "".join(f"x meindalo {v};\nlikho x / 4;\nlikho x / 8;\nlikho x * 8;\nlikho x * 3;\nlikho x * 5;\nlikho x * 9;\n"
                         f"likho x % 4;\n" for v in (0, 1, 7, -1, -7, -8, 100, -100, 2147483647, -2147483647))
         out, code_ = self.same(main_body(body, "int32 x;"))
         self.assertEqual(code_, 0)
         self.assertEqual(out.split("\n")[:3], ["0", "0", "0"])
 
     def test_unsigned_division_by_constants(self):
-        body = "".join(f"u = {v};\nlikho u / 4;\nlikho u / 16;\nlikho u % 8;\nlikho u * 4;\n" for v in (0, 5, 4294967295, 2147483648))
+        body = "".join(f"u meindalo {v};\nlikho u / 4;\nlikho u / 16;\nlikho u % 8;\nlikho u * 4;\n" for v in (0, 5, 4294967295, 2147483648))
         self.same(main_body(body, "uint32 u;"))
 
     def test_small_types_still_wrap(self):
-        body = "h = 20000;\nh = h * 3;\nlikho h;\nc = 100;\nc = c * 2;\nlikho c;\nw = 40000;\nw = w * 2;\nlikho w;"
+        body = "h meindalo 20000;\nh meindalo h * 3;\nlikho h;\nc meindalo 100;\nc meindalo c * 2;\nlikho c;\nw meindalo 40000;\nw meindalo w * 2;\nlikho w;"
         self.same(main_body(body, "int16 h;\nchar c;\nuint16 w;"))
 
     def test_float_division_and_conversions(self):
-        body = ("f = 10.0;\nlikho f / 4.0;\nlikho f / 0.5;\nlikho f / 3.0;\ni = 7;\nf = i;\nlikho f / 2.0;\n"
-                "i = f;\nlikho i;\nf = -9.0;\nlikho f / 8.0;")
+        body = ("f meindalo 10.0;\nlikho f / 4.0;\nlikho f / 0.5;\nlikho f / 3.0;\ni meindalo 7;\nf meindalo i;\nlikho f / 2.0;\n"
+                "i meindalo f;\nlikho i;\nf meindalo -9.0;\nlikho f / 8.0;")
         out, _ = self.same(main_body(body, "float f;\nint32 i;"))
         self.assertTrue(out.startswith("2.500000\n20.000000\n3.333333\n3.500000\n"))
 

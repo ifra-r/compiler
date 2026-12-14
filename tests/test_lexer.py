@@ -52,7 +52,7 @@ class BufferTests(unittest.TestCase):
 
 class LexerTests(unittest.TestCase):
     def test_keyword_vs_identifier(self):
-        self.assertEqual(kinds("while whiles"), [("KEYWORD", "while"), ("IDENTIFIER", "whiles")])
+        self.assertEqual(kinds("jabtak whiles"), [("KEYWORD", "jabtak"), ("IDENTIFIER", "whiles")])
 
     def test_forbidden_words_are_keywords(self):
         self.assertEqual(kinds("class do"), [("KEYWORD", "class"), ("KEYWORD", "do")])
@@ -60,6 +60,11 @@ class LexerTests(unittest.TestCase):
     def test_longest_match(self):
         self.assertEqual([l for _, l in kinds("<= < == = != ! && ||")],
                          ["<=", "<", "==", "=", "!=", "!", "&&", "||"])
+
+    def test_urdu_operator_words_are_keywords(self):
+        self.assertEqual(kinds("meindalo aur ya nahi bahar kaam dhancha khali"),
+                         [("KEYWORD", w) for w in ("meindalo", "aur", "ya", "nahi", "bahar",
+                                                   "kaam", "dhancha", "khali")])
 
     def test_numbers_and_chars(self):
         toks, _ = tokenize_string("12 3.5 'a' '\\n'")

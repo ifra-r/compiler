@@ -15,7 +15,7 @@ def opt(body, **kw):
 
 
 def main_body(code_, decls=""):
-    return "int32 main() {\n" + decls + "\n" + code_ + "\nreturn 0;\n}"
+    return "kaam int32 main() {\n" + decls + "\n" + code_ + "\nwapis 0;\n}"
 
 
 def pipeline(src):
@@ -124,7 +124,7 @@ class ConditionTableTests(unittest.TestCase):
 
 class Opt1ProgramTests(unittest.TestCase):
     def test_constant_program_collapses(self):
-        src = main_body("a = 2 + 3 * 4;\nb = a * 2 - 4;\nif (2 < 3) { likho a; } else { likho 99; }\nlikho b;\n"
+        src = main_body("a meindalo 2 + 3 * 4;\nb meindalo a * 2 - 4;\nagar (2 < 3) { likho a; } warna { likho 99; }\nlikho b;\n"
                         "likho 17 / 5;\nlikho 17 % 5;", "int32 a;\nint32 b;")
         g2, o1 = pipeline(src)
         self.assertLess(count_instructions(o1), 0.5 * count_instructions(g2))
@@ -135,35 +135,35 @@ class Opt1ProgramTests(unittest.TestCase):
             self.assertEqual(run_lines(o1), ("14\n24\n3\n2\n", 0))
 
     def test_while_zero_and_dead_branches_disappear(self):
-        src = main_body("while (0) { likho 7; }\nif (0) { likho 8; }\nlikho 1;")
+        src = main_body("jabtak (0) { likho 7; }\nagar (0) { likho 8; }\nlikho 1;")
         _, o1 = pipeline(src)
         if HAVE_TOOLCHAIN:
             self.assertEqual(run_lines(o1), ("1\n", 0))
         self.assertEqual(sum(1 for t in code(o1) if t == "call __icc_print_int"), 1)
 
     def test_loop_variables_are_not_treated_as_constants(self):
-        src = main_body("i = 0;\ns = 0;\nwhile (i < 5) { s = s + i; i = i + 1; }\nlikho s;", "int32 i;\nint32 s;")
+        src = main_body("i meindalo 0;\ns meindalo 0;\njabtak (i < 5) { s meindalo s + i; i meindalo i + 1; }\nlikho s;", "int32 i;\nint32 s;")
         _, o1 = pipeline(src)
         if HAVE_TOOLCHAIN:
             self.assertEqual(run_lines(o1), ("10\n", 0))
 
     def test_division_by_a_known_zero_still_traps_like_before(self):
-        src = main_body("z = 0;\nlikho 5 / z;", "int32 z;")
+        src = main_body("z meindalo 0;\nlikho 5 / z;", "int32 z;")
         g2, o1 = pipeline(src)
         self.assertIn("idiv", " ".join(code(o1)))
         if HAVE_TOOLCHAIN:
             self.assertEqual(run_lines(g2)[1], run_lines(o1)[1])
 
     def test_int_min_divided_by_minus_one_is_not_folded(self):
-        src = main_body("a = -2147483647 - 1;\nb = -1;\nlikho a / b;", "int32 a;\nint32 b;")
+        src = main_body("a meindalo -2147483647 - 1;\nb meindalo -1;\nlikho a / b;", "int32 a;\nint32 b;")
         g2, o1 = pipeline(src)
         self.assertIn("idiv", " ".join(code(o1)))
         if HAVE_TOOLCHAIN:
             self.assertEqual(run_lines(g2), run_lines(o1))
 
     def test_values_survive_calls_that_change_globals(self):
-        src = ("int32 g;\nint32 bump() { g = g + 1; return g; }\n"
-               + main_body("g = 5;\nx = g;\ny = bump();\nlikho x;\nlikho y;\nlikho g;", "int32 x;\nint32 y;"))
+        src = ("int32 g;\nkaam int32 bump() { g meindalo g + 1; wapis g; }\n"
+               + main_body("g meindalo 5;\nx meindalo g;\ny meindalo bump();\nlikho x;\nlikho y;\nlikho g;", "int32 x;\nint32 y;"))
         g2, o1 = pipeline(src)
         if HAVE_TOOLCHAIN:
             self.assertEqual(run_lines(o1), ("5\n6\n6\n", 0))
